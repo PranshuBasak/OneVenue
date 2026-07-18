@@ -105,7 +105,7 @@ The interface includes:
 
 ## Technical architecture
 
-- Vinext/Next-compatible React 19 application
+- Native Next.js 16 App Router application
 - TypeScript with strict type checking
 - CSS design system with no runtime UI library
 - Pure reducer for connected operational state
@@ -115,8 +115,8 @@ The interface includes:
 - Native MediaRecorder, getUserMedia, Geolocation, and SpeechSynthesis APIs
 - Vitest, Testing Library, fake-indexeddb, and axe-core
 
-No database binding or object-storage binding is configured. `.openai/hosting.json`
-keeps both optional bindings `null`.
+No database, object storage, server-side API, or external runtime binding is
+configured.
 
 ## Run locally
 
@@ -131,6 +131,20 @@ npm run dev
 ```
 
 Open the local URL printed by the development server.
+
+## Deploy to Vercel
+
+The repository uses native Next.js scripts and requires no custom Vercel build
+configuration.
+
+1. Import the repository into Vercel.
+2. Select the **Next.js** framework preset.
+3. Leave the root directory at the repository root.
+4. Leave the build command and output directory at their defaults.
+5. Deploy.
+
+Vercel will run `npm run build`, which executes `next build`. Do not select the
+Vite preset and do not configure `dist` as the output directory.
 
 ## Validate
 
