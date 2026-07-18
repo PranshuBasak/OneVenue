@@ -182,6 +182,81 @@ export function stadiumReducer(
           ...state.audit,
         ],
       };
+    case "MODIFY_RECOMMENDATION":
+      if (!state.recommendation) return state;
+      return {
+        ...state,
+        recommendation: {
+          ...state.recommendation,
+          summary: action.summary,
+          actions: action.actions,
+          status: "pending",
+        },
+        audit: [
+          audit(
+            "Command operator",
+            "Recommendation modified and returned for approval",
+            action.now,
+          ),
+          ...state.audit,
+        ],
+      };
+    case "UPDATE_TASK":
+      return {
+        ...state,
+        tasks: state.tasks.map((task) =>
+          task.id === action.taskId
+            ? {
+                ...task,
+                status:
+                  task.status === "assigned"
+                    ? "in-progress"
+                    : task.status === "in-progress"
+                      ? "complete"
+                      : "complete",
+              }
+            : task,
+        ),
+        audit: [
+          audit("Venue staff", `Task ${action.taskId} status updated`, action.now),
+          ...state.audit,
+        ],
+      };
+    case "PUBLISH_ACCESSIBLE_ROUTE":
+      return {
+        ...state,
+        alerts: state.alerts.some((alert) => alert.id === "ALT-L2")
+          ? state.alerts
+          : [
+              {
+                id: "ALT-L2",
+                severity: "high",
+                audience: "Fans using step-free routes",
+                message: {
+                  en: "Lift L2 is unavailable. Your route now uses Lift L3 and adds about four minutes.",
+                  es: "El ascensor L2 no está disponible. Su ruta ahora usa el ascensor L3 y añade unos cuatro minutos.",
+                  fr: "L'ascenseur L2 est indisponible. Votre itinéraire passe par L3 et ajoute environ quatre minutes.",
+                },
+                createdAt: action.now,
+              },
+              ...state.alerts,
+            ],
+        audit: [
+          audit("Accessibility desk", "Lift L3 reroute published", action.now),
+          ...state.audit,
+        ],
+      };
+    case "CONTACT_VOLUNTEER":
+      return {
+        ...state,
+        tasks: state.tasks.map((task) =>
+          task.id === "TASK-89" ? { ...task, status: "in-progress" } : task,
+        ),
+        audit: [
+          audit("Accessibility desk", "Jordan Okafor contacted", action.now),
+          ...state.audit,
+        ],
+      };
     case "RESOLVE_LIFT_INCIDENT":
       return {
         ...state,
@@ -312,7 +387,25 @@ export function getAssistantReply(
       .replace("multilingual", "in several languages");
   }
 
-  return { intent: key, text, source, confidence, actions };
+  return {
+    intent: key,
+    text,
+    sourceIds:
+      key === "fallback" ? ["OneVenue demo response library"] : [source],
+    confidence: key === "fallback" ? 76 : confidence,
+    actions: key === "fallback" ? [] : actions,
+    mode: "fallback",
+    situation:
+      key === "fallback"
+        ? "No approved preset matched this request."
+        : "Response grounded in the current simulated stadium state.",
+    expectedOutcome:
+      key === "fallback"
+        ? "Choose a suggested question for a context-specific answer."
+        : "A safer, clearer matchday decision with a human still in control.",
+    limitations:
+      "Simulated venue data only. Confirm safety-critical information with venue staff.",
+  };
 }
 
 export function classifyIncident(description: string, now: string): Incident {

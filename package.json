@@ -5,12 +5,18 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "overrides": {
+    "postcss": "8.5.14"
+  },
   "scripts": {
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
     "test": "vitest run",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern coverage",
+    "validate": "npm run typecheck && npm run lint && npm run test:coverage && npm run build"
   },
   "dependencies": {
     "next": "16.2.6",
@@ -26,6 +32,7 @@
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "@vitest/coverage-v8": "^4.1.10",
     "@vitejs/plugin-react": "6.0.2",
     "@vitejs/plugin-rsc": "0.5.26",
     "axe-core": "^4.12.1",

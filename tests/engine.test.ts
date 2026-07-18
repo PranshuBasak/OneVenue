@@ -98,4 +98,109 @@ describe("connected stadium decision engine", () => {
     });
     expect(incident.procedure).toContain("PRO-03");
   });
+
+  it("updates tasks, route publication, volunteer contact, and edited recommendations", () => {
+    const lifted = stadiumReducer(createInitialState(now), {
+      type: "TRIGGER_LIFT_FAILURE",
+      now,
+    });
+    const contacted = stadiumReducer(lifted, {
+      type: "CONTACT_VOLUNTEER",
+      now,
+    });
+    expect(contacted.tasks.find((task) => task.id === "TASK-89")?.status).toBe(
+      "in-progress",
+    );
+
+    const published = stadiumReducer(contacted, {
+      type: "PUBLISH_ACCESSIBLE_ROUTE",
+      now,
+    });
+    expect(published.alerts.some((alert) => alert.id === "ALT-L2")).toBe(true);
+
+    const modified = stadiumReducer(published, {
+      type: "MODIFY_RECOMMENDATION",
+      summary: "Use Lift L3 and add a second trained volunteer.",
+      actions: ["Confirm Lift L3 is operational"],
+      now,
+    });
+    expect(modified.recommendation).toMatchObject({
+      status: "pending",
+      summary: "Use Lift L3 and add a second trained volunteer.",
+    });
+
+    const taskUpdated = stadiumReducer(modified, {
+      type: "UPDATE_TASK",
+      taskId: "TASK-89",
+      now,
+    });
+    expect(taskUpdated.tasks.find((task) => task.id === "TASK-89")?.status).toBe(
+      "complete",
+    );
+  });
+
+  it("covers bounded assistant intents and simple-language output", () => {
+    const normal = createInitialState(now);
+    const cases = [
+      ["fan", "vegetarian food", "vegetarian"],
+      ["fan", "step-free Section 210", "accessibleRoute"],
+      ["command", "Gate B surge", "surge"],
+      ["command", "next shift summary", "summary"],
+      ["staff", "approved procedure", "procedure"],
+      ["fan", "something outside the demo", "fallback"],
+    ] as const;
+
+    for (const [role, question, intent] of cases) {
+      expect(getAssistantReply(role, question, normal, "en", true).intent).toBe(
+        intent,
+      );
+    }
+    expect(
+      getAssistantReply("command", "Gate B surge", normal, "en", true).text,
+    ).toContain("safe working limit");
+  });
+
+  it("resolves lift disruption, resets state, and safely ignores missing recommendations", () => {
+    const initial = createInitialState(now);
+    expect(
+      stadiumReducer(initial, { type: "APPROVE_RECOMMENDATION", now }),
+    ).toBe(initial);
+    expect(
+      stadiumReducer(initial, {
+        type: "MODIFY_RECOMMENDATION",
+        summary: "No recommendation",
+        actions: [],
+        now,
+      }),
+    ).toBe(initial);
+
+    const failed = stadiumReducer(initial, {
+      type: "TRIGGER_LIFT_FAILURE",
+      now,
+    });
+    const resolved = stadiumReducer(failed, {
+      type: "RESOLVE_LIFT_INCIDENT",
+      now,
+    });
+    expect(resolved.lifts.L2).toBe("available");
+    expect(resolved.incidents.find((item) => item.id === "INC-1042")?.status).toBe(
+      "resolved",
+    );
+    expect(stadiumReducer(resolved, { type: "RESET", now }).scenario).toBe(
+      "normal",
+    );
+  });
+
+  it("classifies crowd and general volunteer reports without inventing accessibility impact", () => {
+    expect(classifyIncident("A crowd queue is forming at Gate C", now)).toMatchObject({
+      category: "Crowd congestion",
+      priority: "high",
+      accessibilityImpact: false,
+    });
+    expect(classifyIncident("A fan needs translation help", now)).toMatchObject({
+      category: "Volunteer support request",
+      priority: "medium",
+      accessibilityImpact: false,
+    });
+  });
 });

@@ -13,8 +13,14 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
     coverage: {
-      include: ["lib/**/*.ts", "app/one-venue-app.tsx"],
+      include: ["lib/assistant-provider.ts", "lib/engine.ts", "lib/storage.ts"],
       reporter: ["text", "html"],
+      thresholds: {
+        statements: 80,
+        lines: 80,
+        functions: 80,
+        branches: 75,
+      },
     },
   },
 });

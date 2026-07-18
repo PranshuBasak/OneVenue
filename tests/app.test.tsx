@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
 import { OneVenueApp } from "@/app/one-venue-app";
@@ -11,10 +16,10 @@ describe("OneVenue application shell", () => {
       screen.getByRole("heading", { name: /one shared picture/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /fan experience/i }),
+      screen.getAllByRole("button", { name: /fan experience/i })[0],
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /command center/i }),
+      screen.getAllByRole("button", { name: /command center/i })[0],
     ).toBeInTheDocument();
 
     fireEvent.click(
@@ -41,12 +46,78 @@ describe("OneVenue application shell", () => {
 
   it("has no automatically detectable accessibility violations on the landing view", async () => {
     const { container } = render(<OneVenueApp />);
-    const results = await axe.run(container, {
-      rules: {
-        "color-contrast": { enabled: false },
-      },
-    });
+    const results = await axe.run(container);
 
     expect(results.violations).toEqual([]);
+  });
+
+  it("traps dialog focus, closes with Escape, and restores the trigger", async () => {
+    render(<OneVenueApp />);
+    const privacy = screen.getByRole("button", { name: /privacy/i });
+    privacy.focus();
+    fireEvent.click(privacy);
+
+    const dialog = screen.getByRole("dialog", { name: /local media vault/i });
+    expect(dialog).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /close privacy center/i }),
+      ).toHaveFocus(),
+    );
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.queryByRole("dialog", { name: /local media vault/i }),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(privacy).toHaveFocus());
+  });
+
+  it("makes alerts, tasks, recommendations, and profile routes interactive", () => {
+    render(<OneVenueApp />);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^command$/i })[0],
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /trigger lift l2 failure/i }),
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^fan$/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /view details/i }));
+    expect(screen.getByRole("region", { name: /alert details/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/demo profile/i), {
+      target: { value: "sofia" },
+    });
+    expect(screen.getByText(/continue to section 118/i)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^command$/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^modify$/i }));
+    expect(
+      screen.getByLabelText(/operator-approved summary/i),
+    ).toBeInTheDocument();
+  });
+
+  it("handles denied recording permission without leaving the dialog busy", async () => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: () =>
+          Promise.reject(new DOMException("Denied", "NotAllowedError")),
+      },
+    });
+    Object.defineProperty(window, "MediaRecorder", {
+      configurable: true,
+      value: function MockMediaRecorder() {},
+    });
+    render(<OneVenueApp />);
+    fireEvent.click(screen.getByRole("button", { name: /privacy/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^record audio/i }));
+
+    expect(
+      await screen.findByText(/permission was denied.*continue without recording/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^record video/i })).toBeEnabled();
   });
 });

@@ -1,10 +1,12 @@
 import type { CaptureRecord, OperationalState } from "./types";
 
 const DB_NAME = "onevenue-local";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const CAPTURES = "captures";
 const SETTINGS = "settings";
 export const MAX_CAPTURE_BYTES = 100 * 1024 * 1024;
+export const MAX_CAPTURE_ITEM_BYTES = 10 * 1024 * 1024;
+const STATE_VERSION = 1;
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -36,21 +38,34 @@ function requestValue<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 export async function listCaptures(): Promise<CaptureRecord[]> {
+  return (await getCaptureSummary()).records;
+}
+
+export async function getCaptureSummary(): Promise<{
+  records: CaptureRecord[];
+  usage: number;
+}> {
   const database = await openDatabase();
   const transaction = database.transaction(CAPTURES, "readonly");
   const records = await requestValue(
     transaction.objectStore(CAPTURES).getAll() as IDBRequest<CaptureRecord[]>,
   );
   database.close();
-  return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return {
+    records,
+    usage: records.reduce((total, record) => total + record.size, 0),
+  };
 }
 
 export async function captureUsage(): Promise<number> {
-  const records = await listCaptures();
-  return records.reduce((total, record) => total + record.size, 0);
+  return (await getCaptureSummary()).usage;
 }
 
 export async function saveCapture(record: CaptureRecord): Promise<void> {
+  if (record.size > MAX_CAPTURE_ITEM_BYTES) {
+    throw new Error("This capture exceeds the 10 MB per-item limit.");
+  }
   const usage = await captureUsage();
   if (usage + record.size > MAX_CAPTURE_BYTES) {
     throw new Error(
@@ -85,6 +100,7 @@ export async function saveOperationalState(
   await requestValue(
     transaction.objectStore(SETTINGS).put({
       key: "operational-state",
+      version: STATE_VERSION,
       value: state,
       updatedAt: new Date().toISOString(),
     }),
@@ -99,7 +115,8 @@ export async function loadOperationalState(): Promise<OperationalState | null> {
     transaction.objectStore(SETTINGS).get("operational-state"),
   );
   database.close();
-  return result?.value ?? null;
+  if (!result || result.version !== STATE_VERSION) return null;
+  return result.value ?? null;
 }
 
 export async function clearOperationalState(): Promise<void> {

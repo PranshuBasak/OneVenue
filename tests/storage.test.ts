@@ -4,6 +4,8 @@ import {
   clearCaptures,
   clearOperationalState,
   listCaptures,
+  deleteCapture,
+  MAX_CAPTURE_ITEM_BYTES,
   loadOperationalState,
   saveCapture,
   saveOperationalState,
@@ -45,5 +47,40 @@ describe("device-local persistence", () => {
       scenario: "normal",
       lifts: { L2: "available" },
     });
+  });
+
+  it("deletes individual captures and clears the remaining vault", async () => {
+    for (const id of ["first", "second"]) {
+      const blob = new Blob([id], { type: "text/plain" });
+      await saveCapture({
+        id,
+        kind: "audio",
+        label: id,
+        mimeType: blob.type,
+        size: blob.size,
+        createdAt: `2026-07-18T12:00:0${id === "first" ? "1" : "2"}.000Z`,
+        blob,
+      });
+    }
+    await deleteCapture("first");
+    expect((await listCaptures()).map((item) => item.id)).toEqual(["second"]);
+    await clearCaptures();
+    await expect(listCaptures()).resolves.toEqual([]);
+  });
+
+  it("rejects an oversized capture before writing it", async () => {
+    const blob = new Blob([new Uint8Array(MAX_CAPTURE_ITEM_BYTES + 1)]);
+    await expect(
+      saveCapture({
+        id: "too-large",
+        kind: "video",
+        label: "Oversized",
+        mimeType: "video/webm",
+        size: blob.size,
+        createdAt: "2026-07-18T12:00:00.000Z",
+        blob,
+      }),
+    ).rejects.toThrow(/10 MB per-item limit/i);
+    await expect(listCaptures()).resolves.toEqual([]);
   });
 });

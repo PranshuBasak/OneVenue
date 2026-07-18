@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { AccessibleDialog } from "./components/accessible-dialog";
+import { AssistantPanel as ModernAssistantPanel } from "./components/assistant-panel";
 import {
   classifyIncident,
   getAssistantReply,
@@ -22,11 +24,11 @@ import {
 } from "@/lib/mock-data";
 import {
   MAX_CAPTURE_BYTES,
-  captureUsage,
+  MAX_CAPTURE_ITEM_BYTES,
   clearCaptures,
   clearOperationalState,
   deleteCapture,
-  listCaptures,
+  getCaptureSummary,
   loadOperationalState,
   saveCapture,
   saveOperationalState,
@@ -81,6 +83,10 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function createCaptureId(kind: CaptureKind) {
+  return `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function Pill({
   tone = "neutral",
   children,
@@ -106,7 +112,7 @@ function SectionHeader({
     <div className="section-header">
       <div>
         <p className="eyebrow">{eyebrow}</p>
-        <h2>{title}</h2>
+        <h1>{title}</h1>
         {detail ? <p className="section-detail">{detail}</p> : null}
       </div>
       {action}
@@ -171,7 +177,7 @@ function StadiumMap({
   );
 }
 
-function AssistantPanel({
+export function LegacyAssistantPanel({
   role,
   state,
   language,
@@ -236,7 +242,7 @@ function AssistantPanel({
                 Confidence <strong>{reply.confidence}%</strong>
               </span>
               <span>
-                Source <strong>{reply.source}</strong>
+                Sources <strong>{reply.sourceIds.join(", ")}</strong>
               </span>
             </div>
             <div className="action-row">
@@ -305,15 +311,16 @@ function HomeSurface({
     <main id="main-content">
       <section className="hero">
         <div className="hero-copy">
-          <Pill tone="info">FIFA World Cup 2026 · Unity Arena demo</Pill>
+          <Pill tone="info">World Cup 2026 · Smart stadium operations</Pill>
           <h1>
             One stadium.
             <br />
             <span>One shared picture.</span>
           </h1>
           <p className="hero-lede">
-            OneVenue connects fans, volunteers, accessibility teams, and venue
-            operators through a shared, multilingual decision-support layer.
+            A privacy-first GenAI assistant for navigation, crowd response,
+            accessibility, multilingual fan support, and real-time operational
+            decisions across one connected venue.
           </p>
           <div className="hero-actions">
             <button className="button button-primary button-large" onClick={onDemo}>
@@ -327,9 +334,10 @@ function HomeSurface({
             </button>
           </div>
           <div className="trust-strip">
+            <span>On-device GenAI + safe fallback</span>
             <span>Human approval required</span>
             <span>Local-only media</span>
-            <span>WCAG-focused controls</span>
+            <span>WCAG 2.2 AA focused</span>
           </div>
         </div>
         <div className="hero-visual">
@@ -351,7 +359,10 @@ function HomeSurface({
                 active incident
               </span>
               <span>
-                <strong>4/4</strong> lifts ready
+                <strong>
+                  {Object.values(state.lifts).filter((lift) => lift === "available").length}/4
+                </strong>{" "}
+                lifts ready
               </span>
             </div>
           </div>
@@ -416,16 +427,56 @@ function FanSurface({
   state,
   language,
   simpleLanguage,
+  onFeedback,
 }: {
   state: OperationalState;
   language: Language;
   simpleLanguage: boolean;
+  onFeedback: (message: string) => void;
 }) {
   const [profileId, setProfileId] = useState("sofia");
+  const [alertExpanded, setAlertExpanded] = useState(false);
   const profile =
     FAN_PROFILES.find((candidate) => candidate.id === profileId) ??
     FAN_PROFILES[0];
   const rerouted = state.lifts.L2 === "unavailable" && profile.id === "james";
+  const routePlan = {
+    sofia: {
+      duration: "11 min",
+      label: "Fastest low-queue route",
+      steps: [
+        ["Follow East Concourse signs", "Continue past Green Goal Kitchen."],
+        ["Use the central ramp to Level 1", "The ramp is open with light footfall."],
+        ["Continue to Section 118", "Your entrance is beside Block 117."],
+      ],
+    },
+    james: {
+      duration: rerouted ? "16 min" : "12 min",
+      label: rerouted ? "Rerouted · +4 min" : "Step-free route",
+      steps: [
+        ["Follow the wide blue corridor", "Pass Accessibility Desk 03 on your right."],
+        [
+          `Use ${rerouted ? "Lift L3" : "Lift L2"} to Level 2`,
+          rerouted
+            ? "Lift L2 is closed; the quiet alternative is clear."
+            : "The lift is available with no reported queue.",
+        ],
+        [
+          "Continue to Section 210",
+          "An accessibility volunteer is stationed at the entrance.",
+        ],
+      ],
+    },
+    camille: {
+      duration: "9 min",
+      label: "Quiet route",
+      steps: [
+        ["Leave the North Gate queue to your left", "Follow the purple quiet-route signs."],
+        ["Use the low-sensory inner corridor", "Lighting and announcements are reduced here."],
+        ["Continue to Section 105", "The sensory room remains six minutes away."],
+      ],
+    },
+  }[profile.id];
 
   return (
     <main id="main-content" className="workspace">
@@ -456,18 +507,36 @@ function FanSurface({
             <strong>{state.alerts[0].message[language]}</strong>
             <p>{state.alerts[0].audience}</p>
           </div>
-          <button type="button" className="text-button">
-            View details
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAlertExpanded((current) => !current)}
+            aria-expanded={alertExpanded}
+          >
+            {alertExpanded ? "Hide details" : "View details"}
           </button>
+        </div>
+      ) : null}
+      {alertExpanded && state.alerts[0] ? (
+        <div className="alert-detail" role="region" aria-label="Alert details">
+          <strong>
+            {state.alerts[0].severity.toUpperCase()} · {state.alerts[0].id}
+          </strong>
+          <p>
+            Issued {formatTime(state.alerts[0].createdAt)} for{" "}
+            {state.alerts[0].audience}. Follow the updated route below or request
+            assistance.
+          </p>
         </div>
       ) : null}
       <div className="fan-layout">
         <div className="main-column">
-          <AssistantPanel
+          <ModernAssistantPanel
             role="fan"
             state={state}
             language={language}
             simpleLanguage={simpleLanguage}
+            onAction={onFeedback}
           />
           <section className="card route-card">
             <div className="card-heading">
@@ -478,38 +547,20 @@ function FanSurface({
                 </h3>
               </div>
               <Pill tone={rerouted ? "watch" : "good"}>
-                {rerouted ? "Rerouted · +4 min" : "Step-free · 12 min"}
+                {routePlan.label} · {routePlan.duration}
               </Pill>
             </div>
             <StadiumMap state={state} />
             <ol className="route-steps">
-              <li>
-                <span>1</span>
-                <div>
-                  <strong>Follow the wide blue corridor</strong>
-                  <p>Pass Accessibility Desk 03 on your right.</p>
-                </div>
-              </li>
-              <li>
-                <span>2</span>
-                <div>
-                  <strong>
-                    Use {rerouted ? "Lift L3" : "Lift L1"} to Level 2
-                  </strong>
-                  <p>
-                    {rerouted
-                      ? "Lift L2 is closed; the quiet alternative is clear."
-                      : "The lift is available with no reported queue."}
-                  </p>
-                </div>
-              </li>
-              <li>
-                <span>3</span>
-                <div>
-                  <strong>Continue to Section 210</strong>
-                  <p>An accessibility volunteer is stationed at the entrance.</p>
-                </div>
-              </li>
+              {routePlan.steps.map(([title, detail], index) => (
+                <li key={title}>
+                  <span>{index + 1}</span>
+                  <div>
+                    <strong>{title}</strong>
+                    <p>{detail}</p>
+                  </div>
+                </li>
+              ))}
             </ol>
           </section>
         </div>
@@ -570,12 +621,14 @@ function StaffSurface({
   simpleLanguage,
   dispatch,
   onOpenPrivacy,
+  onFeedback,
 }: {
   state: OperationalState;
   language: Language;
   simpleLanguage: boolean;
   dispatch: (action: StadiumAction) => void;
   onOpenPrivacy: () => void;
+  onFeedback: (message: string) => void;
 }) {
   const demoReport =
     "Lift L2 has stopped working and two wheelchair users are waiting.";
@@ -673,11 +726,12 @@ function StaffSurface({
               </div>
             </section>
           ) : null}
-          <AssistantPanel
+          <ModernAssistantPanel
             role="staff"
             state={state}
             language={language}
             simpleLanguage={simpleLanguage}
+            onAction={onFeedback}
           />
         </div>
         <aside className="side-column">
@@ -700,8 +754,27 @@ function StaffSurface({
                 <p>
                   {task.zone} · {task.assignee}
                 </p>
-                <button type="button" className="text-button">
-                  Open task →
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    dispatch({
+                      type: "UPDATE_TASK",
+                      taskId: task.id,
+                      now: nowIso(),
+                    });
+                    onFeedback(
+                      task.status === "complete"
+                        ? `${task.id} is already complete.`
+                        : `${task.id} status updated.`,
+                    );
+                  }}
+                >
+                  {task.status === "assigned"
+                    ? "Start task →"
+                    : task.status === "in-progress"
+                      ? "Complete task →"
+                      : "Task complete"}
                 </button>
               </article>
             ))}
@@ -733,10 +806,14 @@ function AccessibilitySurface({
   state,
   language,
   simpleLanguage,
+  dispatch,
+  onFeedback,
 }: {
   state: OperationalState;
   language: Language;
   simpleLanguage: boolean;
+  dispatch: (action: StadiumAction) => void;
+  onFeedback: (message: string) => void;
 }) {
   const disrupted = state.lifts.L2 === "unavailable";
   return (
@@ -802,21 +879,36 @@ function AccessibilitySurface({
                   and the Lift L3 route is ready to publish.
                 </p>
                 <div className="action-row">
-                  <button className="button button-primary" type="button">
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: "PUBLISH_ACCESSIBLE_ROUTE", now: nowIso() });
+                      onFeedback("The Lift L3 accessible route is published.");
+                    }}
+                  >
                     Publish route
                   </button>
-                  <button className="button button-secondary" type="button">
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: "CONTACT_VOLUNTEER", now: nowIso() });
+                      onFeedback("Jordan Okafor was contacted and the task is in progress.");
+                    }}
+                  >
                     Contact volunteer
                   </button>
                 </div>
               </div>
             </section>
           ) : null}
-          <AssistantPanel
+          <ModernAssistantPanel
             role="accessibility"
             state={state}
             language={language}
             simpleLanguage={simpleLanguage}
+            onAction={onFeedback}
           />
         </div>
       </div>
@@ -829,15 +921,22 @@ function CommandSurface({
   language,
   simpleLanguage,
   dispatch,
+  onFeedback,
 }: {
   state: OperationalState;
   language: Language;
   simpleLanguage: boolean;
   dispatch: (action: StadiumAction) => void;
+  onFeedback: (message: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draftSummary, setDraftSummary] = useState("");
   const activeIncidents = state.incidents.filter(
     (incident) => incident.status !== "resolved",
   );
+  const highPriorityCount = activeIncidents.filter(
+    (incident) => incident.priority === "high" || incident.priority === "critical",
+  ).length;
   return (
     <main id="main-content" className="workspace command-workspace">
       <SectionHeader
@@ -868,7 +967,14 @@ function CommandSurface({
             state.zones.north.name,
             state.zones.north.status === "congested" ? "danger" : "watch",
           ],
-          ["Active incidents", String(activeIncidents.length), "1 high priority", "watch"],
+          [
+            "Active incidents",
+            String(activeIncidents.length),
+            highPriorityCount
+              ? `${highPriorityCount} high priority`
+              : "No high-priority incidents",
+            highPriorityCount ? "danger" : "watch",
+          ],
           [
             "Accessible routes",
             state.lifts.L2 === "available" ? "100%" : "92%",
@@ -948,6 +1054,47 @@ function CommandSurface({
                 </Pill>
               </div>
               <p>{state.recommendation.summary}</p>
+              {editing ? (
+                <div className="recommendation-editor">
+                  <label htmlFor="recommendation-summary">
+                    Edit the operator-approved summary
+                  </label>
+                  <textarea
+                    id="recommendation-summary"
+                    rows={4}
+                    maxLength={600}
+                    value={draftSummary}
+                    onChange={(event) => setDraftSummary(event.target.value)}
+                  />
+                  <div className="action-row">
+                    <button
+                      className="button button-primary"
+                      type="button"
+                      onClick={() => {
+                        const summary = draftSummary.trim();
+                        if (!summary) return;
+                        dispatch({
+                          type: "MODIFY_RECOMMENDATION",
+                          summary,
+                          actions: state.recommendation?.actions ?? [],
+                          now: nowIso(),
+                        });
+                        setEditing(false);
+                        onFeedback("Recommendation updated and returned for approval.");
+                      }}
+                    >
+                      Save and reapprove
+                    </button>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => setEditing(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <ul className="recommendation-list">
                 {state.recommendation.actions.map((action) => (
                   <li key={action}>{action}</li>
@@ -983,7 +1130,14 @@ function CommandSurface({
                       ? "Approved"
                       : "Approve response"}
                   </button>
-                  <button className="button button-secondary" type="button">
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => {
+                      setDraftSummary(state.recommendation?.summary ?? "");
+                      setEditing(true);
+                    }}
+                  >
                     Modify
                   </button>
                 </div>
@@ -999,11 +1153,12 @@ function CommandSurface({
               </p>
             </section>
           )}
-          <AssistantPanel
+          <ModernAssistantPanel
             role="command"
             state={state}
             language={language}
             simpleLanguage={simpleLanguage}
+            onAction={onFeedback}
           />
         </div>
       </div>
@@ -1015,25 +1170,43 @@ function CommandSurface({
               <h3>Active operational queue</h3>
             </div>
           </div>
-          <div className="incident-table" role="table">
-            {activeIncidents.map((incident) => (
-              <article role="row" key={incident.id}>
-                <span>
-                  <Pill tone={incident.priority === "high" ? "danger" : "watch"}>
-                    {incident.priority}
-                  </Pill>
-                </span>
-                <div>
-                  <strong>{incident.category}</strong>
-                  <small>{incident.id}</small>
-                </div>
-                <span>{incident.location}</span>
-                <span>{incident.assignedTo ?? "Unassigned"}</span>
-                <Pill tone={incident.status === "assigned" ? "info" : "watch"}>
-                  {incident.status}
-                </Pill>
-              </article>
-            ))}
+          <div className="incident-table-scroll">
+            <table className="incident-table">
+              <caption className="sr-only">
+                Active operational incidents and assignments
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Priority</th>
+                  <th scope="col">Incident</th>
+                  <th scope="col">Location</th>
+                  <th scope="col">Assigned to</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeIncidents.map((incident) => (
+                  <tr key={incident.id}>
+                    <td>
+                      <Pill tone={incident.priority === "high" ? "danger" : "watch"}>
+                        {incident.priority}
+                      </Pill>
+                    </td>
+                    <th scope="row">
+                      <strong>{incident.category}</strong>
+                      <small>{incident.id}</small>
+                    </th>
+                    <td>{incident.location}</td>
+                    <td>{incident.assignedTo ?? "Unassigned"}</td>
+                    <td>
+                      <Pill tone={incident.status === "assigned" ? "info" : "watch"}>
+                        {incident.status}
+                      </Pill>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
         <section className="card audit-card">
@@ -1076,20 +1249,18 @@ function AccessibilityPanel({
     ["simpleLanguage", "Simple language", "Use shorter operational explanations"],
   ] as const;
   return (
-    <div className="panel-backdrop" role="presentation" onMouseDown={onClose}>
-      <section
-        className="side-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="accessibility-panel-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+    <AccessibleDialog titleId="accessibility-panel-title" onClose={onClose}>
         <div className="panel-head">
           <div>
             <p className="eyebrow">Personalize this interface</p>
             <h2 id="accessibility-panel-title">Accessibility controls</h2>
           </div>
-          <button className="icon-button" type="button" onClick={onClose}>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={onClose}
+            data-dialog-initial-focus
+          >
             <span aria-hidden="true">×</span>
             <span className="sr-only">Close accessibility controls</span>
           </button>
@@ -1118,8 +1289,7 @@ function AccessibilityPanel({
             color alone, and critical actions remain keyboard accessible.
           </p>
         </div>
-      </section>
-    </div>
+    </AccessibleDialog>
   );
 }
 
@@ -1130,42 +1300,52 @@ function MediaVault({ onClose }: { onClose: () => void }) {
   const [recordingKind, setRecordingKind] = useState<CaptureKind | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [selected, setSelected] = useState<CaptureRecord | null>(null);
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const mountedRef = useRef(true);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  async function refresh() {
-    const [items, total] = await Promise.all([listCaptures(), captureUsage()]);
-    setRecords(items);
-    setUsage(total);
-  }
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([listCaptures(), captureUsage()])
-      .then(([items, total]) => {
-        if (!active) return;
-        setRecords(items);
-        setUsage(total);
-      })
-      .catch(() => {
-        if (active) setStatus("Local storage is unavailable.");
-      });
-    return () => {
-      active = false;
-      stopStream();
-    };
-  }, []);
-
   function stopStream() {
     if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
-    setCameraReady(false);
+    if (mountedRef.current) setCameraReady(false);
   }
+
+  async function refresh() {
+    const summary = await getCaptureSummary();
+    if (!mountedRef.current) return;
+    setRecords(summary.records);
+    setUsage(summary.usage);
+  }
+
+  useEffect(() => {
+    mountedRef.current = true;
+    getCaptureSummary()
+      .then((summary) => {
+        if (!mountedRef.current) return;
+        setRecords(summary.records);
+        setUsage(summary.usage);
+      })
+      .catch(() => {
+        if (mountedRef.current) setStatus("Local storage is unavailable.");
+      });
+    return () => {
+      mountedRef.current = false;
+      if (recorderRef.current?.state === "recording") {
+        recorderRef.current.ondataavailable = null;
+        recorderRef.current.onstop = null;
+        recorderRef.current.stop();
+      }
+      stopStream();
+    };
+  }, []);
 
   async function persistBlob(
     blob: Blob,
@@ -1173,21 +1353,33 @@ function MediaVault({ onClose }: { onClose: () => void }) {
     label: string,
   ) {
     const record: CaptureRecord = {
-      id: `${kind}-${Date.now()}`,
+      id: createCaptureId(kind),
       kind,
       label,
       mimeType: blob.type || "application/octet-stream",
       size: blob.size,
       createdAt: nowIso(),
+      description: description.trim().slice(0, 200) || undefined,
       blob,
     };
+    if (!record.size) throw new Error("No media data was captured.");
+    if (record.size > MAX_CAPTURE_ITEM_BYTES) {
+      throw new Error("This capture exceeds the 10 MB per-item limit.");
+    }
     await saveCapture(record);
     await refresh();
+    if (!mountedRef.current) return;
+    setDescription("");
     setStatus(`${label} saved only in this browser.`);
   }
 
   async function startRecording(kind: "audio" | "video") {
     try {
+      if (busy || recordingKind || cameraReady) {
+        setStatus("Finish the current capture before starting another.");
+        return;
+      }
+      setBusy(true);
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
         throw new Error("Media recording is not supported in this browser.");
       }
@@ -1203,7 +1395,10 @@ function MediaVault({ onClose }: { onClose: () => void }) {
         setCameraReady(true);
       }
       chunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(stream, {
+        audioBitsPerSecond: 64_000,
+        videoBitsPerSecond: kind === "video" ? 600_000 : undefined,
+      });
       recorderRef.current = recorder;
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunksRef.current.push(event.data);
@@ -1220,7 +1415,10 @@ function MediaVault({ onClose }: { onClose: () => void }) {
           setStatus(error instanceof Error ? error.message : "Capture failed.");
         } finally {
           stopStream();
-          setRecordingKind(null);
+          if (mountedRef.current) {
+            setRecordingKind(null);
+            setBusy(false);
+          }
         }
       };
       recorder.start();
@@ -1233,10 +1431,13 @@ function MediaVault({ onClose }: { onClose: () => void }) {
     } catch (error) {
       stopStream();
       setRecordingKind(null);
+      setBusy(false);
       setStatus(
-        error instanceof Error
-          ? error.message
-          : "Permission was not granted.",
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Camera or microphone permission was denied. You can continue without recording."
+          : error instanceof Error
+            ? error.message
+            : "Permission was not granted.",
       );
     }
   }
@@ -1250,6 +1451,11 @@ function MediaVault({ onClose }: { onClose: () => void }) {
 
   async function startCamera() {
     try {
+      if (busy || recordingKind) {
+        setStatus("Finish the current capture before opening the camera.");
+        return;
+      }
+      setBusy(true);
       stopStream();
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
@@ -1263,8 +1469,13 @@ function MediaVault({ onClose }: { onClose: () => void }) {
       setCameraReady(true);
       setStatus("Camera preview is local and is not being recorded.");
     } catch (error) {
+      setBusy(false);
       setStatus(
-        error instanceof Error ? error.message : "Camera permission was denied.",
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Camera permission was denied. You can continue without a photo."
+          : error instanceof Error
+            ? error.message
+            : "Camera permission was denied.",
       );
     }
   }
@@ -1273,8 +1484,9 @@ function MediaVault({ onClose }: { onClose: () => void }) {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext("2d");
     context?.drawImage(video, 0, 0);
     const blob = await new Promise<Blob | null>((resolve) =>
@@ -1288,6 +1500,7 @@ function MediaVault({ onClose }: { onClose: () => void }) {
       }
     }
     stopStream();
+    setBusy(false);
   }
 
   function saveLocation() {
@@ -1295,6 +1508,11 @@ function MediaVault({ onClose }: { onClose: () => void }) {
       setStatus("Geolocation is unavailable in this browser.");
       return;
     }
+    if (busy || recordingKind || cameraReady) {
+      setStatus("Finish the current capture before saving location.");
+      return;
+    }
+    setBusy(true);
     setStatus("Waiting for location permission…");
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -1313,9 +1531,18 @@ function MediaVault({ onClose }: { onClose: () => void }) {
           await persistBlob(blob, "location", "Coarse location snapshot");
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Location failed.");
+        } finally {
+          setBusy(false);
         }
       },
-      (error) => setStatus(error.message),
+      (error) => {
+        setBusy(false);
+        setStatus(
+          error.code === error.PERMISSION_DENIED
+            ? "Location permission was denied. You can continue without it."
+            : "Location could not be read. Try again near the stadium entrance.",
+        );
+      },
       { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 },
     );
   }
@@ -1328,10 +1555,26 @@ function MediaVault({ onClose }: { onClose: () => void }) {
   }
 
   async function removeAll() {
+    if (!confirmDeleteAll) {
+      setConfirmDeleteAll(true);
+      setStatus("Press Delete all again to confirm permanent local deletion.");
+      return;
+    }
     await clearCaptures();
     setSelected(null);
     await refresh();
     setStatus("All local media has been deleted.");
+    setConfirmDeleteAll(false);
+  }
+
+  function closeVault() {
+    if (recorderRef.current?.state === "recording") {
+      recorderRef.current.ondataavailable = null;
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
+    stopStream();
+    onClose();
   }
 
   const selectedUrl = useMemo(
@@ -1346,20 +1589,22 @@ function MediaVault({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <div className="panel-backdrop" role="presentation" onMouseDown={onClose}>
-      <section
-        className="side-panel media-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="media-vault-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+    <AccessibleDialog
+      titleId="media-vault-title"
+      className="media-panel"
+      onClose={closeVault}
+    >
         <div className="panel-head">
           <div>
             <p className="eyebrow">Privacy center</p>
             <h2 id="media-vault-title">Local media vault</h2>
           </div>
-          <button className="icon-button" type="button" onClick={onClose}>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={closeVault}
+            data-dialog-initial-focus
+          >
             <span aria-hidden="true">×</span>
             <span className="sr-only">Close privacy center</span>
           </button>
@@ -1391,6 +1636,7 @@ function MediaVault({ onClose }: { onClose: () => void }) {
         <div className="capture-grid">
           <button
             type="button"
+            disabled={busy && recordingKind !== "audio"}
             onClick={() =>
               recordingKind === "audio"
                 ? stopRecording()
@@ -1405,6 +1651,7 @@ function MediaVault({ onClose }: { onClose: () => void }) {
           </button>
           <button
             type="button"
+            disabled={busy && recordingKind !== "video"}
             onClick={() =>
               recordingKind === "video"
                 ? stopRecording()
@@ -1417,17 +1664,31 @@ function MediaVault({ onClose }: { onClose: () => void }) {
             </strong>
             <small>Maximum 15 seconds</small>
           </button>
-          <button type="button" onClick={cameraReady ? saveSnapshot : startCamera}>
+          <button
+            type="button"
+            disabled={busy && !cameraReady}
+            onClick={cameraReady ? saveSnapshot : startCamera}
+          >
             <span aria-hidden="true">⊙</span>
             <strong>{cameraReady ? "Save snapshot" : "Open camera"}</strong>
             <small>Local preview first</small>
           </button>
-          <button type="button" onClick={saveLocation}>
+          <button type="button" disabled={busy} onClick={saveLocation}>
             <span aria-hidden="true">⌖</span>
             <strong>Use location</strong>
             <small>Coarse history only</small>
           </button>
         </div>
+        <label className="capture-description" htmlFor="capture-description">
+          Optional local caption or description
+          <input
+            id="capture-description"
+            maxLength={200}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Example: Lift L2 status at West Concourse"
+          />
+        </label>
         <video
           ref={videoRef}
           className={cameraReady ? "camera-preview" : "camera-preview hidden"}
@@ -1451,13 +1712,17 @@ function MediaVault({ onClose }: { onClose: () => void }) {
               </button>
             </div>
             {selected.kind === "audio" ? (
-              <audio controls src={selectedUrl}>
-                <track kind="captions" />
-              </audio>
+              <audio
+                controls
+                src={selectedUrl}
+                aria-label={selected.description || "Local audio capture"}
+              />
             ) : selected.kind === "video" ? (
-              <video controls src={selectedUrl}>
-                <track kind="captions" />
-              </video>
+              <video
+                controls
+                src={selectedUrl}
+                aria-label={selected.description || "Local video capture"}
+              />
             ) : selected.kind === "photo" ? (
               // Blob URL is created locally from a user-owned capture.
               // eslint-disable-next-line @next/next/no-img-element
@@ -1465,14 +1730,19 @@ function MediaVault({ onClose }: { onClose: () => void }) {
             ) : (
               <pre>{`Coarse location data stored as JSON (${bytes(selected.size)})`}</pre>
             )}
+            <p>{selected.description || "No transcript or caption was provided."}</p>
           </div>
         ) : null}
         <div className="vault-list">
           <div className="vault-list-head">
             <h3>Capture history</h3>
             {records.length ? (
-              <button className="text-button text-danger" onClick={removeAll}>
-                Delete all
+              <button
+                className="text-button text-danger"
+                type="button"
+                onClick={removeAll}
+              >
+                {confirmDeleteAll ? "Confirm delete all" : "Delete all"}
               </button>
             ) : null}
           </div>
@@ -1482,6 +1752,7 @@ function MediaVault({ onClose }: { onClose: () => void }) {
                 <span className="capture-kind">{record.kind.slice(0, 2)}</span>
                 <div>
                   <strong>{record.label}</strong>
+                  <span>{record.description || "No caption provided"}</span>
                   <small>
                     {formatTime(record.createdAt)} · {bytes(record.size)}
                   </small>
@@ -1509,8 +1780,7 @@ function MediaVault({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </div>
-      </section>
-    </div>
+    </AccessibleDialog>
   );
 }
 
@@ -1561,6 +1831,24 @@ export function OneVenueApp() {
   const [mediaPanel, setMediaPanel] = useState(false);
   const [demoStep, setDemoStep] = useState<number | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  useEffect(() => {
+    const syncSurface = () => {
+      const requested = window.location.hash.slice(1);
+      setSurface(
+        requested === "fan" ||
+          requested === "staff" ||
+          requested === "accessibility" ||
+          requested === "command"
+          ? requested
+          : "home",
+      );
+    };
+    syncSurface();
+    window.addEventListener("hashchange", syncSurface);
+    return () => window.removeEventListener("hashchange", syncSurface);
+  }, []);
 
   useEffect(() => {
     loadOperationalState()
@@ -1578,11 +1866,43 @@ export function OneVenueApp() {
     setState((current) => stadiumReducer(current, action));
   }
 
+  function navigate(next: Surface) {
+    const hash = next === "home" ? "" : `#${next}`;
+    if (`${window.location.pathname}${window.location.hash}` !== `${window.location.pathname}${hash}`) {
+      window.history.pushState(null, "", `${window.location.pathname}${hash}`);
+    }
+    setSurface(next);
+    window.scrollTo({ top: 0, behavior: preferences.reducedMotion ? "auto" : "smooth" });
+  }
+
+  function announce(message: string) {
+    setFeedback("");
+    window.setTimeout(() => setFeedback(message), 10);
+  }
+
+  async function handleAssistantAction(action: string) {
+    if (/directions|itinerary|route/i.test(action)) navigate("fan");
+    else if (/incident|recommendation|plan|audit/i.test(action)) navigate("command");
+    else if (/procedure|supervisor/i.test(action)) navigate("staff");
+    if (/copy|draft/i.test(action) && navigator.clipboard) {
+      await navigator.clipboard
+        .writeText(`OneVenue demo · ${action}`)
+        .catch(() => undefined);
+    }
+    if (/assign volunteer/i.test(action)) {
+      dispatch({ type: "CONTACT_VOLUNTEER", now: nowIso() });
+    }
+    if (/publish reroute/i.test(action)) {
+      dispatch({ type: "PUBLISH_ACCESSIBLE_ROUTE", now: nowIso() });
+    }
+    announce(`${action} completed in the simulated stadium workflow.`);
+  }
+
   function startDemo() {
     const fresh = createInitialState();
     setState(fresh);
     setDemoStep(0);
-    setSurface("fan");
+    navigate("fan");
   }
 
   function advanceDemo() {
@@ -1605,14 +1925,14 @@ export function OneVenueApp() {
       dispatch({ type: "APPROVE_RECOMMENDATION", now: nowIso() });
     }
     setDemoStep(next);
-    setSurface(GUIDED_STEPS[next].role as Role);
+    navigate(GUIDED_STEPS[next].role as Role);
   }
 
   async function resetLocalDemo() {
     await clearOperationalState().catch(() => undefined);
     const fresh = createInitialState();
     setState(fresh);
-    setSurface("home");
+    navigate("home");
     setDemoStep(null);
   }
 
@@ -1627,6 +1947,7 @@ export function OneVenueApp() {
 
   return (
     <div className={appClasses}>
+      <div data-app-content>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
@@ -1634,7 +1955,7 @@ export function OneVenueApp() {
         <button
           className="brand"
           type="button"
-          onClick={() => setSurface("home")}
+          onClick={() => navigate("home")}
           aria-label="OneVenue home"
         >
           <span className="brand-mark" aria-hidden="true">
@@ -1652,7 +1973,7 @@ export function OneVenueApp() {
               key={role}
               className={surface === role ? "active" : ""}
               aria-current={surface === role ? "page" : undefined}
-              onClick={() => setSurface(role)}
+              onClick={() => navigate(role)}
             >
               <span aria-hidden="true">{ROLE_META[role].icon}</span>
               {ROLE_META[role].short}
@@ -1695,12 +2016,13 @@ export function OneVenueApp() {
       </header>
 
       {surface === "home" ? (
-        <HomeSurface state={state} onEnter={setSurface} onDemo={startDemo} />
+        <HomeSurface state={state} onEnter={navigate} onDemo={startDemo} />
       ) : surface === "fan" ? (
         <FanSurface
           state={state}
           language={language}
           simpleLanguage={preferences.simpleLanguage}
+          onFeedback={handleAssistantAction}
         />
       ) : surface === "staff" ? (
         <StaffSurface
@@ -1709,12 +2031,15 @@ export function OneVenueApp() {
           simpleLanguage={preferences.simpleLanguage}
           dispatch={dispatch}
           onOpenPrivacy={() => setMediaPanel(true)}
+          onFeedback={handleAssistantAction}
         />
       ) : surface === "accessibility" ? (
         <AccessibilitySurface
           state={state}
           language={language}
           simpleLanguage={preferences.simpleLanguage}
+          dispatch={dispatch}
+          onFeedback={handleAssistantAction}
         />
       ) : (
         <CommandSurface
@@ -1722,6 +2047,7 @@ export function OneVenueApp() {
           language={language}
           simpleLanguage={preferences.simpleLanguage}
           dispatch={dispatch}
+          onFeedback={handleAssistantAction}
         />
       )}
 
@@ -1737,6 +2063,24 @@ export function OneVenueApp() {
           Reset local demo data
         </button>
       </footer>
+      <nav className="mobile-role-nav" aria-label="Mobile role workspaces">
+        {(Object.keys(ROLE_META) as Role[]).map((role) => (
+          <button
+            type="button"
+            key={role}
+            className={surface === role ? "active" : ""}
+            aria-current={surface === role ? "page" : undefined}
+            onClick={() => navigate(role)}
+          >
+            <span aria-hidden="true">{ROLE_META[role].icon}</span>
+            {ROLE_META[role].short}
+          </button>
+        ))}
+      </nav>
+      <p className="app-toast" role="status" aria-live="polite">
+        {feedback}
+      </p>
+      </div>
 
       {accessPanel ? (
         <AccessibilityPanel

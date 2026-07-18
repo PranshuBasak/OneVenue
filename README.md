@@ -7,9 +7,10 @@ prototype for the **Smart Stadiums & Tournament Operations** challenge
 vertical. It connects fans, volunteers, accessibility coordinators, and
 command-center operators through one simulated Unity Arena operating picture.
 
-The submission is intentionally client-only: it demonstrates context-aware
-decision logic with deterministic, preconfigured responses and scenarios. It
-does not call an AI API, upload personal data, or require stadium hardware.
+The submission is intentionally client-only. It combines an optional
+browser-managed on-device language model with deterministic, preconfigured
+responses and scenarios. It does not call a cloud AI API, upload personal data,
+or require stadium hardware.
 
 ## Why this aligns with the challenge
 
@@ -44,33 +45,39 @@ connected workflow is the product's central differentiator.
 
 ## Decision approach
 
-The deterministic engine in `lib/engine.ts` combines three inputs:
+The assistant provider combines three inputs:
 
 - the active role and language;
 - a known user prompt or incident report;
 - the current stadium state, including lift availability, crowd load, alerts,
   incidents, tasks, and approved recommendations.
 
-It returns a preset response with a confidence indicator, source citation, and
-safe follow-up actions. When the same accessible-route prompt is asked before
-and after the Lift L2 failure, the answer changes because the shared state has
-changed. Unknown prompts fall back to a bounded capability explanation instead
-of inventing an operational rule.
+When Chrome's browser-managed Prompt API is available, a user may explicitly
+enable on-device GenAI for free-text assistance. Responses use a strict JSON
+schema, an approved source/action allowlist, bounded input, a 20-second timeout,
+and deterministic fallback. No model output directly changes operational
+state.
 
-This response boundary can later be replaced by a real structured-output GenAI
-provider without changing the UI or stadium reducer. A production integration
-should preserve the same procedure citations, schema validation, human
-approval, and audit controls.
+The fallback returns a preset response with a confidence indicator, source
+citation, and safe follow-up actions. When the same accessible-route prompt is
+asked before and after the Lift L2 failure, the answer changes because the
+shared state has changed. Unknown prompts fall back to a bounded capability
+explanation instead of inventing an operational rule.
+
+Critical or emergency language always bypasses generated output. Incident
+classification remains deterministic in this safety-focused prototype.
 
 ## Privacy and security
 
 - No backend, AI API, analytics, WebSocket, or upload endpoint.
+- Optional on-device GenAI is progressive enhancement and never receives raw
+  media, precise coordinates, or unnecessary personal information.
 - No facial recognition, biometric processing, or camera analytics.
 - Media capture starts only after an explicit browser-permission action.
 - Audio clips are capped at 30 seconds; video clips are capped at 15 seconds.
 - Raw media and history are stored only in IndexedDB on that device.
-- The local media vault is capped at 100 MB with item-level and clear-all
-  deletion.
+- The local media vault is capped at 100 MB and 10 MB per capture, with
+  item-level deletion and confirmed clear-all deletion.
 - Exact location is not persisted. Only a three-decimal coarse position,
   accuracy, and fictional stadium landmark are saved.
 - Browser speech synthesis may read preset responses aloud; speech recognition
@@ -103,6 +110,7 @@ The interface includes:
 - CSS design system with no runtime UI library
 - Pure reducer for connected operational state
 - Pure deterministic assistant and incident-classification functions
+- Typed on-device GenAI provider with structured-output validation and fallback
 - Native IndexedDB wrapper for device-local persistence
 - Native MediaRecorder, getUserMedia, Geolocation, and SpeechSynthesis APIs
 - Vitest, Testing Library, fake-indexeddb, and axe-core
@@ -129,10 +137,11 @@ Open the local URL printed by the development server.
 ```bash
 npm run build
 npm run lint
-npm test
+npm run typecheck
+npm run test:coverage
 ```
 
-The test suite covers:
+The 28-test suite covers:
 
 - lift-failure propagation across incidents, routing, staffing, alerts, and
   recommendations;
@@ -143,6 +152,12 @@ The test suite covers:
 - IndexedDB media and operational-state persistence;
 - role selection, guided-demo startup, accessibility controls, and an
   axe-core landing-page audit.
+- on-device AI availability, preparation, structured output, invalid-output
+  fallback, and safety-critical bypass;
+- dialog focus trapping, Escape handling, focus restoration, denied recording
+  permission, functional alerts, recommendation editing, and profile routes;
+- enforced coverage thresholds of 80% statements/lines/functions and 75%
+  branches for the decision, provider, and persistence layers.
 
 ## Guided demo script
 
@@ -159,8 +174,9 @@ The test suite covers:
 
 - Unity Arena, users, procedures, crowd values, tickets, weather, transport,
   sensors, staff locations, and incidents are fictional demo data.
-- “AI” responses are deterministic placeholders, not output from a generative
-  model. This is disclosed here and in the in-product privacy text.
+- On-device GenAI depends on compatible Chrome browser and hardware support.
+  Unsupported, downloading, or failed model states use the deterministic
+  fallback without blocking the demo.
 - Browser permission and codec support varies. Unsupported or denied media
   capabilities fail with a clear local message.
 - The stadium schematic is not a real indoor-positioning system.
