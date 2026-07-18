@@ -54,7 +54,6 @@ describe("OneVenue application shell", () => {
   it("traps dialog focus, closes with Escape, and restores the trigger", async () => {
     render(<OneVenueApp />);
     const privacy = screen.getByRole("button", { name: /privacy/i });
-    privacy.focus();
     fireEvent.click(privacy);
 
     const dialog = screen.getByRole("dialog", { name: /local media vault/i });

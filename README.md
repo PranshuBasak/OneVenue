@@ -28,6 +28,18 @@ shared operational state:
 The same pattern supports a train-arrival and Gate B crowd-surge scenario. This
 connected workflow is the product's central differentiator.
 
+## Problem statement coverage
+
+| World Cup 2026 objective | OneVenue evidence |
+| --- | --- |
+| GenAI-enabled assistance | Optional browser-managed Prompt API produces validated, source-bound JSON; deterministic guidance remains available everywhere |
+| Navigation | Fan profiles combine seat, location, mobility needs, venue queues, and live route availability |
+| Crowd management and transportation | A simulated train arrival raises Gate B demand and produces a procedure-grounded redistribution plan |
+| Accessibility | Lift L2 failure removes an unsafe step-free route, selects Lift L3, and coordinates trained help |
+| Multilingual assistance | The shared assistant and operational alerts support English, Spanish, and French |
+| Operational intelligence | Incidents, tasks, confidence, approved sources, expected outcomes, and shift handovers share one state |
+| Real-time decision support | Recommendations update as scenarios change, while allowlisted actions and human approvals remain deterministic |
+
 ## Product surfaces
 
 - **Fan experience:** profile-aware assistance, service discovery, alerts,
@@ -118,6 +130,9 @@ The interface includes:
 No database, object storage, server-side API, or external runtime binding is
 configured.
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module ownership, the
+decision flow, and the GenAI safety boundary.
+
 ## Run locally
 
 Prerequisites:
@@ -155,7 +170,7 @@ npm run typecheck
 npm run test:coverage
 ```
 
-The 28-test suite covers:
+The 54-test suite covers:
 
 - lift-failure propagation across incidents, routing, staffing, alerts, and
   recommendations;
@@ -170,8 +185,9 @@ The 28-test suite covers:
   fallback, and safety-critical bypass;
 - dialog focus trapping, Escape handling, focus restoration, denied recording
   permission, functional alerts, recommendation editing, and profile routes;
-- enforced coverage thresholds of 80% statements/lines/functions and 75%
-  branches for the decision, provider, and persistence layers.
+- enforced coverage thresholds of 90% statements/lines, 85% functions, and 80%
+  branches for the decision, provider, action-registry, formatting, and
+  persistence layers.
 
 ## Guided demo script
 

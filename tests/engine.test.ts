@@ -158,6 +158,22 @@ describe("connected stadium decision engine", () => {
     expect(
       getAssistantReply("command", "Gate B surge", normal, "en", true).text,
     ).toContain("safe working limit");
+
+    const disrupted = stadiumReducer(normal, {
+      type: "TRIGGER_LIFT_FAILURE",
+      now,
+    });
+    expect(
+      getAssistantReply(
+        "accessibility",
+        "What changed nearby?",
+        disrupted,
+        "en",
+      ),
+    ).toMatchObject({
+      intent: "reroute",
+      actions: ["Publish reroute", "Assign volunteer"],
+    });
   });
 
   it("resolves lift disruption, resets state, and safely ignores missing recommendations", () => {

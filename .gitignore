@@ -39,3 +39,7 @@ next-env.d.ts
 /dist/
 /outputs/
 /work/
+
+# obsolete/generated platform caches
+/.vinext/
+/.wrangler/

@@ -78,6 +78,31 @@ describe("assistant provider boundary", () => {
     expect(reply.intent).toBe("surge");
   });
 
+  it("rejects model-invented sources even when the JSON shape is valid", async () => {
+    window.LanguageModel = {
+      availability: vi.fn().mockResolvedValue("available"),
+      create: vi.fn().mockResolvedValue({
+        prompt: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            situation: "Gate demand is elevated.",
+            text: "Use an invented source.",
+            sourceIds: ["MODEL-INVENTED"],
+            confidence: 90,
+            actions: ["Review plan"],
+            expectedOutcome: "Unknown",
+            limitations: "Unknown",
+          }),
+        ),
+        destroy: vi.fn(),
+      }),
+    };
+
+    await expect(respondWithFallback(request, true)).resolves.toMatchObject({
+      mode: "fallback",
+      intent: "surge",
+    });
+  });
+
   it("bypasses the model for safety-critical requests", async () => {
     const create = vi.fn();
     window.LanguageModel = {
@@ -132,6 +157,10 @@ describe("assistant provider boundary", () => {
   });
 
   it("handles capability errors and model preparation failure", async () => {
+    await expect(
+      new BrowserLanguageModelProvider().availability(),
+    ).resolves.toBe("unavailable");
+
     window.LanguageModel = {
       availability: vi.fn().mockRejectedValue(new Error("blocked")),
       create: vi.fn(),
@@ -145,5 +174,20 @@ describe("assistant provider boundary", () => {
       create: vi.fn().mockRejectedValue(new Error("download failed")),
     };
     await expect(prepareOnDeviceAI()).resolves.toBe("unavailable");
+  });
+
+  it("refuses generative emergency handling and incident classification", async () => {
+    window.LanguageModel = {
+      availability: vi.fn().mockResolvedValue("available"),
+      create: vi.fn(),
+    };
+    const provider = new BrowserLanguageModelProvider();
+
+    await expect(
+      provider.respond({ ...request, question: "Fire emergency at Gate B" }),
+    ).rejects.toThrow(/deterministic safety guidance/i);
+    await expect(
+      provider.classifyIncident(),
+    ).rejects.toThrow(/classification remains deterministic/i);
   });
 });

@@ -710,6 +710,39 @@ strong {
   font-weight: 850;
 }
 
+.impact-section {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 1rem 4vw 5rem;
+}
+
+.impact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.impact-card {
+  padding: 1.35rem;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.impact-card h3 {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: 0.95rem;
+}
+
+.impact-card p {
+  margin: 0.55rem 0 0;
+  color: var(--ink-600);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
 .workspace {
   width: min(var(--max-width), calc(100% - 5vw));
   min-height: calc(100vh - 140px);
@@ -758,8 +791,11 @@ strong {
   gap: 1rem;
 }
 
+.card-heading h2,
 .card-heading h3,
+.assistant-title h2,
 .assistant-title h3,
+.recommendation-head h2,
 .recommendation-head h3 {
   margin-bottom: 0;
   font-size: 1.04rem;
@@ -2194,7 +2230,8 @@ footer span {
     grid-template-columns: 1fr 1fr;
   }
 
-  .role-grid {
+  .role-grid,
+  .impact-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
@@ -2356,11 +2393,13 @@ footer span {
     grid-template-columns: 1fr;
   }
 
-  .role-section {
+  .role-section,
+  .impact-section {
     padding: 4rem 1rem 6rem;
   }
 
-  .role-grid {
+  .role-grid,
+  .impact-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2440,5 +2479,31 @@ footer span {
   footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.35rem;
+    padding: 0 0.5rem;
+  }
+
+  .brand {
+    gap: 0;
+  }
+
+  .brand strong {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 0.25rem;
+  }
+
+  .language-control select {
+    min-width: 58px;
+    padding-right: 1.35rem;
+    padding-left: 0.5rem;
   }
 }

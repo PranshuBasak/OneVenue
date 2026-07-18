@@ -3,6 +3,7 @@
 import {
   type MouseEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useRef,
 } from "react";
@@ -13,11 +14,13 @@ const FOCUSABLE =
 export function AccessibleDialog({
   titleId,
   className = "",
+  returnFocusRef,
   onClose,
   children,
 }: {
   titleId: string;
   className?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -33,6 +36,7 @@ export function AccessibleDialog({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    const returnTarget = returnFocusRef?.current ?? opener;
     const appRoot = document.querySelector<HTMLElement>("[data-app-content]");
     const previousOverflow = document.body.style.overflow;
     appRoot?.setAttribute("inert", "");
@@ -72,9 +76,9 @@ export function AccessibleDialog({
       document.body.style.overflow = previousOverflow;
       appRoot?.removeAttribute("inert");
       appRoot?.removeAttribute("aria-hidden");
-      window.setTimeout(() => opener?.focus(), 0);
+      window.setTimeout(() => returnTarget?.focus(), 0);
     };
-  }, []);
+  }, [returnFocusRef]);
 
   function closeFromBackdrop(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) onClose();

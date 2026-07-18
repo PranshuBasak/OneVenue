@@ -37,15 +37,19 @@ export function AssistantPanel({
   language,
   simpleLanguage,
   onAction,
+  initialQuestion,
 }: {
   role: Role;
   state: OperationalState;
   language: Language;
   simpleLanguage: boolean;
   onAction: (action: string) => void;
+  initialQuestion?: string;
 }) {
   const [input, setInput] = useState("");
-  const [lastQuestion, setLastQuestion] = useState(QUICK_PROMPTS[role][0]);
+  const [lastQuestion, setLastQuestion] = useState(
+    initialQuestion ?? QUICK_PROMPTS[role][0],
+  );
   const [onDeviceEnabled, setOnDeviceEnabled] = useState(false);
   const [availability, setAvailability] =
     useState<AssistantAvailability>("unavailable");

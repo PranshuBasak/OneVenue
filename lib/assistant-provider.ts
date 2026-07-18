@@ -1,4 +1,5 @@
 import { classifyIncident, getAssistantReply } from "./engine";
+import { SUPPORTED_ASSISTANT_ACTIONS } from "./operational-actions";
 import type {
   AssistantAvailability,
   AssistantProvider,
@@ -13,21 +14,13 @@ const MAX_QUESTION_LENGTH = 500;
 const MODEL_TIMEOUT_MS = 20_000;
 const SAFETY_CRITICAL =
   /\b(emergency|evacuate|evacuation|fire|weapon|medical emergency|cardiac|crush|stampede)\b/i;
-const ALLOWED_ACTIONS = new Set([
-  "Open walking directions",
-  "Add to itinerary",
-  "Show text directions",
-  "Request assistance",
-  "Review incident",
-  "Open recommendation",
-  "Review plan",
-  "Draft announcement",
-  "Copy handover",
-  "Review audit trail",
-  "Open procedure",
-  "Escalate to supervisor",
-  "Publish reroute",
-  "Assign volunteer",
+const ALLOWED_ACTIONS = new Set(SUPPORTED_ASSISTANT_ACTIONS);
+const ALLOWED_SOURCE_IDS = new Set([
+  "PRO-01",
+  "PRO-03",
+  "ROUTE-A11",
+  "POI-07",
+  "AUDIT",
 ]);
 
 type LanguageModelSession = {
@@ -75,13 +68,13 @@ const replySchema = {
     sourceIds: {
       type: "array",
       maxItems: 3,
-      items: { type: "string", enum: ["PRO-01", "PRO-03", "ROUTE-A11", "POI-07", "AUDIT"] },
+      items: { type: "string", enum: [...ALLOWED_SOURCE_IDS] },
     },
     confidence: { type: "integer", minimum: 0, maximum: 100 },
     actions: {
       type: "array",
       maxItems: 3,
-      items: { type: "string", enum: [...ALLOWED_ACTIONS] },
+      items: { type: "string", enum: SUPPORTED_ASSISTANT_ACTIONS },
     },
     expectedOutcome: { type: "string", maxLength: 220 },
     limitations: { type: "string", maxLength: 220 },
@@ -97,18 +90,27 @@ function isReply(value: unknown): value is Omit<AssistantReply, "intent" | "mode
   const candidate = value as Record<string, unknown>;
   return (
     typeof candidate.situation === "string" &&
+    candidate.situation.length <= 220 &&
     typeof candidate.text === "string" &&
+    candidate.text.length <= 900 &&
     Array.isArray(candidate.sourceIds) &&
-    candidate.sourceIds.every((item) => typeof item === "string") &&
+    candidate.sourceIds.length <= 3 &&
+    candidate.sourceIds.every(
+      (item) => typeof item === "string" && ALLOWED_SOURCE_IDS.has(item),
+    ) &&
     typeof candidate.confidence === "number" &&
+    Number.isInteger(candidate.confidence) &&
     candidate.confidence >= 0 &&
     candidate.confidence <= 100 &&
     Array.isArray(candidate.actions) &&
+    candidate.actions.length <= 3 &&
     candidate.actions.every(
       (item) => typeof item === "string" && ALLOWED_ACTIONS.has(item),
     ) &&
     typeof candidate.expectedOutcome === "string" &&
-    typeof candidate.limitations === "string"
+    candidate.expectedOutcome.length <= 220 &&
+    typeof candidate.limitations === "string" &&
+    candidate.limitations.length <= 220
   );
 }
 
