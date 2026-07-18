@@ -83,4 +83,44 @@ describe("device-local persistence", () => {
     ).rejects.toThrow(/10 MB per-item limit/i);
     await expect(listCaptures()).resolves.toEqual([]);
   });
+
+  it("rejects when indexedDB is unavailable", async () => {
+    const originalIndexedDB = globalThis.indexedDB;
+    // @ts-expect-error globalThis.indexedDB is read-only in typical environments
+    delete globalThis.indexedDB;
+    await expect(loadOperationalState()).rejects.toThrow(
+      "IndexedDB is unavailable in this browser.",
+    );
+    globalThis.indexedDB = originalIndexedDB;
+  });
+
+  it("rejects when overall storage limit is exceeded", async () => {
+    // Save ten 10 MB captures (total 100 MB)
+    for (let i = 0; i < 10; i++) {
+      const blob = new Blob([new Uint8Array(10 * 1024 * 1024)]);
+      await saveCapture({
+        id: `fill-${i}`,
+        kind: "video",
+        label: `Fill ${i}`,
+        mimeType: "video/webm",
+        size: blob.size,
+        createdAt: `2026-07-18T12:00:${10 + i}.000Z`,
+        blob,
+      });
+    }
+
+    // Try to save an additional 1-byte capture
+    const extraBlob = new Blob(["a"]);
+    await expect(
+      saveCapture({
+        id: "exceed",
+        kind: "audio",
+        label: "Exceed Limit",
+        mimeType: "audio/webm",
+        size: extraBlob.size,
+        createdAt: "2026-07-18T13:00:00.000Z",
+        blob: extraBlob,
+      }),
+    ).rejects.toThrow(/100 MB local media limit/i);
+  });
 });

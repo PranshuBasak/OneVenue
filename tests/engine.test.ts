@@ -219,4 +219,10 @@ describe("connected stadium decision engine", () => {
       accessibilityImpact: false,
     });
   });
+
+  it("safely ignores unknown actions in the reducer", () => {
+    const initial = createInitialState(now);
+    const result = stadiumReducer(initial, { type: "UNKNOWN_ACTION_TYPE", now } as unknown as Parameters<typeof stadiumReducer>[1]);
+    expect(result).toBe(initial);
+  });
 });

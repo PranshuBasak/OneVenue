@@ -75,6 +75,9 @@ describe("connected matchday workflows", () => {
     expect(
       await screen.findByText(/handover: lift l2 failed/i),
     ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /restart demo/i }));
+    expect(screen.getByText("Step 1 of 8")).toBeInTheDocument();
   });
 
   it("propagates an accessibility response into tasks, alerts, and audit history", async () => {
@@ -165,5 +168,20 @@ describe("connected matchday workflows", () => {
       ).toBeInTheDocument(),
     );
     expect(screen.getByText(/no local captures yet/i)).toBeInTheDocument();
+  });
+
+  it("lets the user close the guided demo panel", () => {
+    render(<OneVenueApp />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /start 7-minute guided demo/i }),
+    );
+    expect(
+      screen.getByRole("complementary", { name: /guided demonstration/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /close guided demo/i }));
+    expect(
+      screen.queryByRole("complementary", { name: /guided demonstration/i }),
+    ).not.toBeInTheDocument();
   });
 });

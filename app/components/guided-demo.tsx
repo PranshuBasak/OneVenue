@@ -20,9 +20,8 @@ export function GuidedDemo({
         <span>
           Step {step + 1} of {GUIDED_STEPS.length}
         </span>
-        <button className="icon-button" type="button" onClick={onClose}>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="Close guided demo">
           <span aria-hidden="true">×</span>
-          <span className="sr-only">Close guided demo</span>
         </button>
       </div>
       <div className="demo-progress">

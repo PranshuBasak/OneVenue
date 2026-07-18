@@ -13,7 +13,7 @@ that simulated operational decisions remain explainable and testable.
 | `app/components/` | Reusable assistant, dialog, map, media-vault, and UI primitives |
 | `app/hooks/` | Operational-state persistence and browser media lifecycle |
 | `lib/engine.ts` | Pure stadium reducer, deterministic assistant, and incident classification |
-| `lib/assistant-provider.ts` | Browser Prompt API boundary, sanitization, validation, timeout, abort, and fallback |
+| `lib/assistant-provider.ts` | Gemini Nano browser Prompt API boundary, sanitization, validation, timeout, abort, and fallback |
 | `lib/operational-actions.ts` | Fixed assistant-action registry; unknown model actions are rejected |
 | `lib/storage.ts` | Versioned IndexedDB persistence with item and total storage limits |
 | `tests/` | Decision, provider, persistence, workflow, dialog, media-failure, and axe tests |
@@ -24,7 +24,7 @@ that simulated operational decisions remain explainable and testable.
    changes the simulated scenario.
 2. Only bounded operational context enters the assistant request. Raw media,
    exact coordinates, names, and free-form incident descriptions are excluded.
-3. If the user explicitly enables supported on-device GenAI, the browser model
+3. If the user explicitly enables supported Gemini Nano, the browser model
    returns constrained JSON.
 4. Runtime validation rejects unknown sources, actions, invalid confidence,
    oversized fields, and malformed output.
@@ -47,6 +47,12 @@ that simulated operational decisions remain explainable and testable.
   destroyed after each response.
 - Production security headers restrict framing, content sources, referrers,
   browser permissions, and cross-origin behavior.
+
+## Sustainability design
+
+- **On-device execution:** Eliminates standard cloud computing backend resources, minimizing energy consumption.
+- **Client-only boundary:** Restricting operational logic to local code execution avoids constant network utilization, preserving mobile device battery life under high-density stadium conditions.
+- **Hardware-free rollout:** Uses existing client-side browser runtimes, eliminating any requirement to manufacture, ship, or install dedicated stadium operations servers.
 
 ## Verification
 

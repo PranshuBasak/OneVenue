@@ -108,9 +108,12 @@ export function FanSurface({
         title={`Welcome, ${profile.name}`}
         detail={`${profile.seat} · ${profile.currentLocation} · ${profile.note}`}
         action={
-          <label className="select-label">
-            Demo profile
+          <>
+            <label className="select-label" htmlFor="fan-profile-select">
+              Demo profile
+            </label>
             <select
+              id="fan-profile-select"
               value={profileId}
               onChange={(event) => setProfileId(event.target.value)}
             >
@@ -120,7 +123,7 @@ export function FanSurface({
                 </option>
               ))}
             </select>
-          </label>
+          </>
         }
       />
       {currentAlert ? (

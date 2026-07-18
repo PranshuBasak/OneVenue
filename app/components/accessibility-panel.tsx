@@ -40,19 +40,20 @@ export function AccessibilityPanel({
           type="button"
           onClick={onClose}
           data-dialog-initial-focus
+          aria-label="Close accessibility controls"
         >
           <span aria-hidden="true">×</span>
-          <span className="sr-only">Close accessibility controls</span>
         </button>
       </div>
       <div className="preference-list">
         {OPTIONS.map(([key, label, detail]) => (
-          <label className="preference-row" key={key}>
+          <label className="preference-row" key={key} htmlFor={`pref-${key}`}>
             <span>
               <strong>{label}</strong>
               <small>{detail}</small>
             </span>
             <input
+              id={`pref-${key}`}
               type="checkbox"
               checked={preferences[key]}
               onChange={(event) =>

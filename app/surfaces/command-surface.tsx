@@ -1,7 +1,5 @@
-"use client";
-
-import { useState } from "react";
 import { AssistantPanel } from "../components/assistant-panel";
+import { CommandRecommendation } from "../components/command-recommendation";
 import {
   Pill,
   type PillTone,
@@ -84,8 +82,6 @@ export function CommandSurface({
   onStatus: (message: string) => void;
   assistantPrompt?: string;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draftSummary, setDraftSummary] = useState("");
   const activeIncidents = state.incidents.filter(
     (incident) => incident.status !== "resolved",
   );
@@ -164,124 +160,11 @@ export function CommandSurface({
           </div>
         </section>
         <div className="main-column">
-          {state.recommendation ? (
-            <section className="card recommendation-card">
-              <div className="recommendation-head">
-                <div className="ai-orb">AI</div>
-                <div>
-                  <p className="eyebrow">Decision support recommendation</p>
-                  <h3>{state.recommendation.title}</h3>
-                </div>
-                <Pill
-                  tone={
-                    state.recommendation.status === "approved" ? "good" : "watch"
-                  }
-                >
-                  {state.recommendation.status}
-                </Pill>
-              </div>
-              <p>{state.recommendation.summary}</p>
-              {editing ? (
-                <div className="recommendation-editor">
-                  <label htmlFor="recommendation-summary">
-                    Edit the operator-approved summary
-                  </label>
-                  <textarea
-                    id="recommendation-summary"
-                    rows={4}
-                    maxLength={600}
-                    value={draftSummary}
-                    onChange={(event) => setDraftSummary(event.target.value)}
-                  />
-                  <div className="action-row">
-                    <button
-                      className="button button-primary"
-                      type="button"
-                      onClick={() => {
-                        const summary = draftSummary.trim();
-                        if (!summary) return;
-                        dispatch({
-                          type: "MODIFY_RECOMMENDATION",
-                          summary,
-                          actions: state.recommendation?.actions ?? [],
-                          now: nowIso(),
-                        });
-                        setEditing(false);
-                        onStatus(
-                          "Recommendation updated and returned for approval.",
-                        );
-                      }}
-                    >
-                      Save and reapprove
-                    </button>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={() => setEditing(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-              <ul className="recommendation-list">
-                {state.recommendation.actions.map((action) => (
-                  <li key={action}>{action}</li>
-                ))}
-              </ul>
-              <div className="reply-evidence">
-                <span>
-                  Confidence <strong>{state.recommendation.confidence}%</strong>
-                </span>
-                <span>
-                  Source <strong>{state.recommendation.procedure}</strong>
-                </span>
-              </div>
-              <div className="approval-box">
-                <strong>Human approval required</strong>
-                <p>
-                  No gate, route, announcement, or staff assignment changes
-                  automatically.
-                </p>
-                <div className="action-row">
-                  <button
-                    className="button button-primary"
-                    type="button"
-                    disabled={state.recommendation.status === "approved"}
-                    onClick={() =>
-                      dispatch({
-                        type: "APPROVE_RECOMMENDATION",
-                        now: nowIso(),
-                      })
-                    }
-                  >
-                    {state.recommendation.status === "approved"
-                      ? "Approved"
-                      : "Approve response"}
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => {
-                      setDraftSummary(state.recommendation?.summary ?? "");
-                      setEditing(true);
-                    }}
-                  >
-                    Modify
-                  </button>
-                </div>
-              </div>
-            </section>
-          ) : (
-            <section className="card recommendation-empty">
-              <div className="ai-orb">AI</div>
-              <h3>No elevated operational risk</h3>
-              <p>
-                Trigger a guided scenario to see role-aware recommendations,
-                procedure citations, and approval controls.
-              </p>
-            </section>
-          )}
+          <CommandRecommendation
+            recommendation={state.recommendation}
+            dispatch={dispatch}
+            onStatus={onStatus}
+          />
           <AssistantPanel
             key={assistantPrompt ?? "command-default"}
             role="command"

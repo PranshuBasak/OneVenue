@@ -54,9 +54,9 @@ export function MediaVault({
           type="button"
           onClick={closeVault}
           data-dialog-initial-focus
+          aria-label="Close privacy center"
         >
           <span aria-hidden="true">×</span>
-          <span className="sr-only">Close privacy center</span>
         </button>
       </div>
       <div className="local-only-banner">

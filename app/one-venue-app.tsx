@@ -3,20 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_PREFERENCES,
-  ROLE_META,
   type Surface,
 } from "./app-config";
 import { AccessibilityPanel } from "./components/accessibility-panel";
 import { GuidedDemo } from "./components/guided-demo";
 import { MediaVault } from "./components/media-vault";
+import { RoleNavigation } from "./components/role-navigation";
 import { Pill } from "./components/stadium-ui";
+import { WorkspaceRouter } from "./components/workspace-router";
 import { useDialogOpener } from "./hooks/use-dialog-opener";
 import { useOperationalState } from "./hooks/use-operational-state";
-import { AccessibilitySurface } from "./surfaces/accessibility-surface";
-import { CommandSurface } from "./surfaces/command-surface";
-import { FanSurface } from "./surfaces/fan-surface";
-import { HomeSurface } from "./surfaces/home-surface";
-import { StaffSurface } from "./surfaces/staff-surface";
 import { classifyIncident } from "@/lib/engine";
 import { nowIso } from "@/lib/format";
 import { COPY, GUIDED_STEPS, createInitialState } from "@/lib/mock-data";
@@ -25,9 +21,6 @@ import { clearOperationalState } from "@/lib/storage";
 import type {
   AccessibilityPreferences,
   Language,
-  OperationalState,
-  Role,
-  StadiumAction,
 } from "@/lib/types";
 
 function surfaceFromHash(hash: string): Surface {
@@ -40,124 +33,15 @@ function surfaceFromHash(hash: string): Surface {
     : "home";
 }
 
-function RoleNavigation({
-  surface,
-  mobile = false,
-  onNavigate,
-}: {
-  surface: Surface;
-  mobile?: boolean;
-  onNavigate: (role: Role) => void;
-}) {
-  return (
-    <nav
-      className={mobile ? "mobile-role-nav" : "role-nav"}
-      aria-label={mobile ? "Mobile role workspaces" : "Role workspaces"}
-    >
-      {(Object.keys(ROLE_META) as Role[]).map((role) => (
-        <button
-          type="button"
-          key={role}
-          className={surface === role ? "active" : ""}
-          aria-current={surface === role ? "page" : undefined}
-          onClick={() => onNavigate(role)}
-        >
-          <span aria-hidden="true">{ROLE_META[role].icon}</span>
-          {ROLE_META[role].short}
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-function Workspace({
-  surface,
-  state,
-  language,
-  preferences,
-  dispatch,
-  onNavigate,
-  onStartDemo,
-  onOpenPrivacy,
-  onAssistantAction,
-  onStatus,
-  demoStep,
-}: {
-  surface: Surface;
-  state: OperationalState;
-  language: Language;
-  preferences: AccessibilityPreferences;
-  dispatch: (action: StadiumAction) => void;
-  onNavigate: (surface: Surface) => void;
-  onStartDemo: () => void;
-  onOpenPrivacy: () => void;
-  onAssistantAction: (action: string) => void;
-  onStatus: (message: string) => void;
-  demoStep: number | null;
-}) {
-  if (surface === "home") {
-    return (
-      <HomeSurface
-        state={state}
-        onEnter={onNavigate}
-        onDemo={onStartDemo}
-      />
-    );
-  }
-
-  const shared = {
-    state,
-    language,
-    simpleLanguage: preferences.simpleLanguage,
-    onAssistantAction,
-  };
-
-  if (surface === "fan") {
-    return (
-      <FanSurface
-        key={demoStep === 4 ? "fan-james" : "fan-default"}
-        {...shared}
-        initialProfileId={demoStep === 4 ? "james" : undefined}
-      />
-    );
-  }
-  if (surface === "staff") {
-    return (
-      <StaffSurface
-        {...shared}
-        dispatch={dispatch}
-        onOpenPrivacy={onOpenPrivacy}
-        onStatus={onStatus}
-      />
-    );
-  }
-  if (surface === "accessibility") {
-    return (
-      <AccessibilitySurface
-        {...shared}
-        dispatch={dispatch}
-        onStatus={onStatus}
-      />
-    );
-  }
-  return (
-    <CommandSurface
-      {...shared}
-      dispatch={dispatch}
-      onStatus={onStatus}
-      assistantPrompt={
-        demoStep === 7
-          ? "Summarize what the next shift should know."
-          : undefined
-      }
-    />
-  );
-}
-
 export function OneVenueApp() {
   const [surface, setSurface] = useState<Surface>("home");
   const { state, dispatch, replaceState } = useOperationalState();
   const [language, setLanguage] = useState<Language>("en");
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   const [preferences, setPreferences] =
     useState<AccessibilityPreferences>(DEFAULT_PREFERENCES);
   const [accessPanel, setAccessPanel] = useState(false);
@@ -298,19 +182,20 @@ export function OneVenueApp() {
           <RoleNavigation surface={surface} onNavigate={navigate} />
           <div className="topbar-actions">
             <Pill tone="info">{COPY[language].demo}</Pill>
-            <label className="language-control">
+            <label className="language-control" htmlFor="language-select">
               <span className="sr-only">Assistant language</span>
-              <select
-                value={language}
-                onChange={(event) =>
-                  setLanguage(event.target.value as Language)
-                }
-              >
-                <option value="en">EN</option>
-                <option value="es">ES</option>
-                <option value="fr">FR</option>
-              </select>
             </label>
+            <select
+              id="language-select"
+              value={language}
+              onChange={(event) =>
+                setLanguage(event.target.value as Language)
+              }
+            >
+              <option value="en">EN</option>
+              <option value="es">ES</option>
+              <option value="fr">FR</option>
+            </select>
             <button
               className="icon-button labeled-icon"
               type="button"
@@ -332,7 +217,7 @@ export function OneVenueApp() {
           </div>
         </header>
 
-        <Workspace
+        <WorkspaceRouter
           surface={surface}
           state={state}
           language={language}

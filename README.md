@@ -7,8 +7,8 @@ prototype for the **Smart Stadiums & Tournament Operations** challenge
 vertical. It connects fans, volunteers, accessibility coordinators, and
 command-center operators through one simulated Unity Arena operating picture.
 
-The submission is intentionally client-only. It combines an optional
-browser-managed on-device language model with deterministic, preconfigured
+The submission is intentionally client-only. It combines optional **Gemini Nano
+through Chrome's built-in Prompt API** with deterministic, preconfigured
 responses and scenarios. It does not call a cloud AI API, upload personal data,
 or require stadium hardware.
 
@@ -32,13 +32,14 @@ connected workflow is the product's central differentiator.
 
 | World Cup 2026 objective | OneVenue evidence |
 | --- | --- |
-| GenAI-enabled assistance | Optional browser-managed Prompt API produces validated, source-bound JSON; deterministic guidance remains available everywhere |
+| GenAI-enabled assistance | Optional Gemini Nano through Chrome's Prompt API produces validated, source-bound JSON; deterministic guidance remains available everywhere |
 | Navigation | Fan profiles combine seat, location, mobility needs, venue queues, and live route availability |
 | Crowd management and transportation | A simulated train arrival raises Gate B demand and produces a procedure-grounded redistribution plan |
 | Accessibility | Lift L2 failure removes an unsafe step-free route, selects Lift L3, and coordinates trained help |
 | Multilingual assistance | The shared assistant and operational alerts support English, Spanish, and French |
 | Operational intelligence | Incidents, tasks, confidence, approved sources, expected outcomes, and shift handovers share one state |
 | Real-time decision support | Recommendations update as scenarios change, while allowlisted actions and human approvals remain deterministic |
+| Sustainability | Bypassing cloud APIs via on-device Gemini Nano execution reduces server energy overhead, saves device battery, and eliminates dedicated physical stadium hardware |
 
 ## Product surfaces
 
@@ -64,11 +65,12 @@ The assistant provider combines three inputs:
 - the current stadium state, including lift availability, crowd load, alerts,
   incidents, tasks, and approved recommendations.
 
-When Chrome's browser-managed Prompt API is available, a user may explicitly
-enable on-device GenAI for free-text assistance. Responses use a strict JSON
+When Chrome's built-in Prompt API is available, a user may explicitly enable
+Gemini Nano for on-device free-text assistance. Responses use a strict JSON
 schema, an approved source/action allowlist, bounded input, a 20-second timeout,
 and deterministic fallback. No model output directly changes operational
-state.
+state. See Chrome's official [Prompt API
+documentation](https://developer.chrome.com/docs/ai/prompt-api).
 
 The fallback returns a preset response with a confidence indicator, source
 citation, and safe follow-up actions. When the same accessible-route prompt is
@@ -115,6 +117,12 @@ The interface includes:
 - explicit, caption-ready media controls;
 - responsive layouts for control-room displays, tablets, phones, and kiosks.
 
+## Sustainability
+
+- **On-device execution:** Running the optional Gemini Nano model locally in the browser eliminates continuous cloud API queries and reduces the associated data-center energy consumption and network transmission footprint.
+- **Resource conservation:** Client-side processing allows the app to operate offline or under congested network conditions, preserving local device batteries and network bandwidth in crowded stadium zones.
+- **Infrastructure efficiency:** Since the system uses existing user devices without requiring backend servers, database storage, or dedicated stadium hardware, it reduces operational overhead and electronic waste.
+
 ## Technical architecture
 
 - Native Next.js 16 App Router application
@@ -122,7 +130,8 @@ The interface includes:
 - CSS design system with no runtime UI library
 - Pure reducer for connected operational state
 - Pure deterministic assistant and incident-classification functions
-- Typed on-device GenAI provider with structured-output validation and fallback
+- Typed Gemini Nano Prompt API provider with structured-output validation and
+  fallback
 - Native IndexedDB wrapper for device-local persistence
 - Native MediaRecorder, getUserMedia, Geolocation, and SpeechSynthesis APIs
 - Vitest, Testing Library, fake-indexeddb, and axe-core
@@ -131,7 +140,9 @@ No database, object storage, server-side API, or external runtime binding is
 configured.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module ownership, the
-decision flow, and the GenAI safety boundary.
+decision flow, and the GenAI safety boundary. See [TESTING.md](TESTING.md) for
+the app-wide coverage scope and [docs/EVALUATION.md](docs/EVALUATION.md) for a
+direct challenge-evidence map.
 
 ## Run locally
 
@@ -170,7 +181,7 @@ npm run typecheck
 npm run test:coverage
 ```
 
-The 54-test suite covers:
+The 69-test suite covers:
 
 - lift-failure propagation across incidents, routing, staffing, alerts, and
   recommendations;
@@ -185,9 +196,13 @@ The 54-test suite covers:
   fallback, and safety-critical bypass;
 - dialog focus trapping, Escape handling, focus restoration, denied recording
   permission, functional alerts, recommendation editing, and profile routes;
-- enforced coverage thresholds of 90% statements/lines, 85% functions, and 80%
-  branches for the decision, provider, action-registry, formatting, and
-  persistence layers.
+- camera, microphone, video recording, coarse geolocation, storage, clipboard,
+  cleanup, and permission-denied paths;
+- all visible role workspaces, command approval/editing, staff tasks, local
+  reset, dialog focus wrapping, speech, and assistant actions;
+- **app-wide coverage of 93.33% statements, 84.73% branches, 94.11% functions,
+  and 95.85% lines**, enforced at 90/80/90/90 respectively. Only framework
+  entry files and type-only declarations are excluded.
 
 ## Guided demo script
 
@@ -204,7 +219,8 @@ The 54-test suite covers:
 
 - Unity Arena, users, procedures, crowd values, tickets, weather, transport,
   sensors, staff locations, and incidents are fictional demo data.
-- On-device GenAI depends on compatible Chrome browser and hardware support.
+- Gemini Nano through Chrome's Prompt API depends on compatible Chrome browser
+  and hardware support.
   Unsupported, downloading, or failed model states use the deterministic
   fallback without blocking the demo.
 - Browser permission and codec support varies. Unsupported or denied media

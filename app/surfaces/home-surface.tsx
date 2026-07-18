@@ -45,7 +45,7 @@ export function HomeSurface({
             </button>
           </div>
           <div className="trust-strip">
-            <span>On-device GenAI + safe fallback</span>
+            <span>Gemini Nano via Chrome Prompt API</span>
             <span>Human approval required</span>
             <span>Local-only media</span>
             <span>WCAG 2.2 AA focused</span>
@@ -162,7 +162,7 @@ export function HomeSurface({
             ],
             [
               "Real-time decisions",
-              "On-device GenAI may summarize context, but allowlisted actions and safety approvals stay deterministic.",
+              "Gemini Nano may summarize bounded context on-device, but schemas, allowlisted actions, and human approvals stay deterministic.",
             ],
           ].map(([title, detail]) => (
             <article className="impact-card" key={title}>

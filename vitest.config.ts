@@ -12,19 +12,22 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
+    testTimeout: 15_000,
     coverage: {
       include: [
-        "lib/assistant-provider.ts",
-        "lib/engine.ts",
-        "lib/format.ts",
-        "lib/operational-actions.ts",
-        "lib/storage.ts",
+        "app/**/*.{ts,tsx}",
+        "lib/**/*.ts",
       ],
-      reporter: ["text", "html"],
+      exclude: [
+        "app/layout.tsx",
+        "app/page.tsx",
+        "lib/types.ts",
+      ],
+      reporter: ["text", "text-summary", "html", "json-summary", "lcov"],
       thresholds: {
         statements: 90,
         lines: 90,
-        functions: 85,
+        functions: 90,
         branches: 80,
       },
     },

@@ -17,7 +17,7 @@ describe("repository quality gates", () => {
         file,
         lines: readFileSync(file, "utf8").split(/\r?\n/).length,
       }))
-      .filter(({ lines }) => lines > 400);
+      .filter(({ lines }) => lines > 350);
 
     expect(oversized).toEqual([]);
   });
@@ -56,6 +56,7 @@ describe("repository quality gates", () => {
       "real-time decision support",
       "GenAI",
       "human approvals",
+      "sustainability",
     ]) {
       expect(evidence.toLowerCase()).toContain(capability.toLowerCase());
     }

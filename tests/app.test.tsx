@@ -3,10 +3,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
 import { OneVenueApp } from "@/app/one-venue-app";
+import { createInitialState } from "@/lib/mock-data";
+import { saveOperationalState } from "@/lib/storage";
 
 describe("OneVenue application shell", () => {
   it("offers the connected role workspaces and guided demo", () => {
@@ -118,5 +121,16 @@ describe("OneVenue application shell", () => {
       await screen.findByText(/permission was denied.*continue without recording/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^record video/i })).toBeEnabled();
+  });
+
+  it("hydrates state from storage on mount", async () => {
+    const initialState = createInitialState("2026-07-18T12:00:00Z");
+    initialState.lifts.L2 = "unavailable";
+    await saveOperationalState(initialState);
+    render(<OneVenueApp />);
+    const nav = screen.getByRole("navigation", { name: /^role workspaces$/i });
+    fireEvent.click(within(nav).getByRole("button", { name: /access/i }));
+    // Wait for hydration to complete and display route disruption indicator
+    expect(await screen.findByText(/1 route disruption/i)).toBeInTheDocument();
   });
 });

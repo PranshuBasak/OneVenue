@@ -25,8 +25,8 @@ function ModePill({
 }) {
   const label = enabled
     ? availability === "downloading"
-      ? "Downloading on-device AI"
-      : "On-device GenAI"
+      ? "Downloading Gemini Nano"
+      : "Gemini Nano on-device"
     : "Preset fallback";
   return <span className={`pill ${enabled ? "pill-good" : "pill-info"}`}>{label}</span>;
 }
@@ -141,8 +141,8 @@ export function AssistantPanel({
       {!onDeviceEnabled ? (
         <div className="ai-enable-row">
           <p>
-            Optional browser-managed GenAI can answer free-text questions locally.
-            Preset guidance remains available on every device.
+            Optional Gemini Nano via Chrome&apos;s Prompt API can answer free-text
+            questions on-device. Preset guidance remains available everywhere.
           </p>
           <button
             className="button button-secondary"
@@ -152,7 +152,7 @@ export function AssistantPanel({
           >
             {availability === "downloading"
               ? `Preparing${progress ? ` · ${progress}%` : "…"}`
-              : "Enable on-device AI"}
+              : "Enable Gemini Nano"}
           </button>
         </div>
       ) : null}
